@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prism Tactics — Laser Ricochet Strategy</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-prism" aria-hidden="true">◆</span>
+        <h1>PRISM TACTICS</h1>
+        <span class="badge-mode" id="modeBadge">1v1</span>
+      </div>
+
+      <div class="topbar-controls">
+        <button class="btn btn-ghost" id="btnPreviewToggle" title="Toggle trajectory assist">
+          Assist: <span id="previewLabel">Off</span>
+        </button>
+        <button class="btn btn-ghost" id="btnSound" title="Toggle sound effects">
+          Sound: <span id="soundLabel">On</span>
+        </button>
+        <button class="btn btn-ghost" id="btnRules">Rules</button>
+        <button class="btn btn-ghost" id="btnNewMatch">Setup</button>
+      </div>
+    </header>
+
+    <!-- Setup Screen Overlay -->
+    <section id="setupScreen" class="overlay">
+      <div class="modal setup-card">
+        <div class="setup-header">
+          <div class="setup-logo">◆ PRISM TACTICS</div>
+          <p class="setup-sub">Same-screen laser ricochet strategy for 1v1 or 2v2 teams.</p>
+        </div>
+
+        <div class="setup-grid">
+          <div class="setup-group">
+            <label class="setup-label">Match Mode</label>
+            <div class="segmented" data-setting="mode">
+              <button type="button" class="seg-btn active" data-value="1v1">
+                <strong>1v1 Duel</strong>
+                <span>1 Emitter &bull; 3 HP Core</span>
+              </button>
+              <button type="button" class="seg-btn" data-value="2v2">
+                <strong>2v2 Teams</strong>
+                <span>2 Emitters &bull; 2 Cores each</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="setup-group">
+            <label class="setup-label">Arena Layout</label>
+            <div class="segmented" data-setting="preset">
+              <button type="button" class="seg-btn active" data-value="classic">
+                <strong>Classic</strong>
+                <span>Balanced pillars</span>
+              </button>
+              <button type="button" class="seg-btn" data-value="crossroads">
+                <strong>Crossroads</strong>
+                <span>Center corridors</span>
+              </button>
+              <button type="button" class="seg-btn" data-value="fortress">
+                <strong>Fortress</strong>
+                <span>Protected pockets</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="setup-group">
+            <label class="setup-label">Turn Timer</label>
+            <div class="segmented compact" data-setting="timer">
+              <button type="button" class="seg-btn active" data-value="0">Off</button>
+              <button type="button" class="seg-btn" data-value="20">20s</button>
+              <button type="button" class="seg-btn" data-value="35">35s</button>
+              <button type="button" class="seg-btn" data-value="60">60s</button>
+            </div>
+          </div>
+
+          <div class="setup-group">
+            <label class="setup-label">Laser Targeting Assist</label>
+            <div class="segmented compact" data-setting="preview">
+              <button type="button" class="seg-btn active" data-value="off">Off (Pure)</button>
+              <button type="button" class="seg-btn" data-value="1bounce">1-Bounce</button>
+              <button type="button" class="seg-btn" data-value="full">Full Path</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="setup-footer">
+          <button id="btnStartMatch" class="btn btn-primary btn-lg">Start Match</button>
+          <button id="btnSetupRules" class="btn btn-ghost">How to Play</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Game Arena -->
+    <main class="arena" id="arena">
+      <!-- Left Panel: Team Cyan -->
+      <aside class="team-panel team-cyan">
+        <div class="team-header">
+          <div class="team-title">
+            <span class="dot dot-cyan"></span>
+            <h2>TEAM CYAN</h2>
+          </div>
+          <div class="core-status" id="cyanCoresStatus"></div>
+        </div>
+
+        <div class="player-cards" id="cyanPlayers"></div>
+
+        <div class="panel-section">
+          <div class="section-title">Turn Log</div>
+          <ul class="turn-log" id="turnLog"></ul>
+        </div>
+      </aside>
+
+      <!-- Center: Turn HUD + 9x9 Board + Action Bar -->
+      <section class="board-column">
+        <div class="turn-banner" id="turnBanner">
+          <div class="turn-who">
+            <span class="turn-indicator" id="turnIndicator"></span>
+            <div>
+              <div class="turn-player" id="turnPlayerName">Cyan 1's Turn</div>
+              <div class="turn-sub" id="turnSubText">Place, move, or rotate a piece — then your Emitter fires!</div>
+            </div>
+          </div>
+          <div class="turn-meta">
+            <div class="round-pill" id="roundPill">Turn 1</div>
+            <div class="timer-pill hidden" id="timerPill">30s</div>
+          </div>
+        </div>
+
+        <div class="board-wrap">
+          <canvas id="boardCanvas" width="630" height="630" aria-label="Prism Tactics 9 by 9 game board"></canvas>
+        </div>
+
+        <div class="action-bar" id="actionBar">
+          <div class="action-hint" id="actionHint">
+            Select a reserve piece to place, or click one of your pieces on the board.
+          </div>
+          <div class="action-buttons" id="actionButtons">
+            <button class="btn btn-sm btn-ghost hidden" id="btnRotateCCW" title="Rotate counter-clockwise (Q)">↺ Rotate</button>
+            <button class="btn btn-sm btn-ghost hidden" id="btnRotateCW" title="Rotate clockwise (R)">↻ Rotate</button>
+            <button class="btn btn-sm btn-ghost hidden" id="btnCancelSelection" title="Cancel selection (Esc)">Cancel</button>
+            <button class="btn btn-sm btn-accent" id="btnFireOnly" title="Skip move and fire Emitter now (Space)">Fire Emitter</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel: Team Crimson -->
+      <aside class="team-panel team-crimson">
+        <div class="team-header">
+          <div class="team-title">
+            <span class="dot dot-crimson"></span>
+            <h2>TEAM CRIMSON</h2>
+          </div>
+          <div class="core-status" id="crimsonCoresStatus"></div>
+        </div>
+
+        <div class="player-cards" id="crimsonPlayers"></div>
+
+        <div class="panel-section legend-mini">
+          <div class="section-title">Quick Legend</div>
+          <div class="legend-item">
+            <span class="legend-glyph glyph-mirror">/</span>
+            <span><strong>Mirror</strong> — Reflects beam 90°</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-glyph glyph-splitter">⟋</span>
+            <span><strong>Splitter</strong> — Reflects 90° &amp; passes straight</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-glyph glyph-shield">⛨</span>
+            <span><strong>Shield</strong> — Blocks front; shatters if flanked</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-glyph glyph-emitter">▶</span>
+            <span><strong>Emitter</strong> — Fires after your action (rotatable)</span>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Rules Modal -->
+    <section id="rulesModal" class="overlay hidden">
+      <div class="modal rules-card">
+        <div class="modal-head">
+          <h2>How to Play Prism Tactics</h2>
+          <button class="btn btn-ghost btn-sm" id="btnCloseRules">Close</button>
+        </div>
+        <div class="rules-body">
+          <p>
+            Out-calculate your opponents on a shared 9&times;9 grid. Every action reshapes the ricochet geometry for <strong>both teams</strong>—including friendly fire!
+          </p>
+          <div class="rules-columns">
+            <div>
+              <h3>On Your Turn (Pick 1 Action)</h3>
+              <ul>
+                <li><strong>Place</strong> a piece from your reserve onto any empty square. (Press <code>R</code> or click the piece badge to change starting angle.)</li>
+                <li><strong>Move</strong> one of <em>your own</em> pieces 1 square orthogonally (up, down, left, or right).</li>
+                <li><strong>Rotate</strong> one of <em>your own</em> pieces (or your Emitter) 90&deg;.</li>
+                <li><strong>Fire Emitter</strong> directly without moving or placing.</li>
+              </ul>
+              <p class="rules-note">Immediately after your action, <strong>your Emitter fires a laser beam</strong> across the board.</p>
+            </div>
+            <div>
+              <h3>Pieces &amp; Physics</h3>
+              <ul>
+                <li><strong>Mirror (<code>/</code> or <code>\</code>):</strong> Bounces any laser 90&deg;.</li>
+                <li><strong>Splitter (dashed prism):</strong> Splits incoming beams—one reflects 90&deg; while another passes straight through.</li>
+                <li><strong>Aegis Shield:</strong> Safely blocks lasers hitting its thick armored face. If hit from the <em>side or back</em>, the Shield <strong>shatters</strong>!</li>
+                <li><strong>Core:</strong> Deals 1 damage when struck by <em>any</em> laser (max 1 hit per Core per turn). Destroy all enemy Cores to win!</li>
+              </ul>
+            </div>
+          </div>
+          <div class="rules-team-box">
+            <h3>1v1 vs. 2v2 Team Mode</h3>
+            <p>
+              In <strong>2v2</strong>, turns alternate <code>C1 &rarr; R1 &rarr; C2 &rarr; R2</code>. Each player owns their own Emitter and pieces, and each team defends two 2-HP Cores. Try playing with <strong>no table talk</strong> so teammates must coordinate purely through the angles they build!
+            </p>
+          </div>
+          <div class="rules-keys">
+            Shortcuts: <code>Q</code> / <code>R</code> rotate &bull; <code>Right-Click</code> quick-rotate &bull; <code>Space</code> fire without moving &bull; <code>Esc</code> deselect
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Victory Overlay -->
+    <section id="victoryModal" class="overlay hidden">
+      <div class="modal victory-card">
+        <div class="victory-badge" id="victoryBadge">VICTORY</div>
+        <h2 id="victoryTitle">Team Cyan Wins!</h2>
+        <p id="victoryReason">All Crimson Cores destroyed in 14 turns.</p>
+        <div class="victory-actions">
+          <button id="btnRematch" class="btn btn-primary">Rematch</button>
+          <button id="btnVictorySetup" class="btn btn-ghost">Change Setup</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="engine.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
